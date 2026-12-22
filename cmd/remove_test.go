@@ -111,3 +111,61 @@ func TestRemoveRepoLeavesTheRestOfTheWorkspace(t *testing.T) {
 		t.Error("sibling is no longer recorded")
 	}
 }
+
+// The source repo's own main lags the remote, as when nobody pulls it.
+func TestRemoveWorkspaceDeletesBranchMergedIntoTheRemoteWhileLocalMainIsBehind(t *testing.T) {
+	clone, _ := newSyncRepo(t)
+	mustGit(t, clone, "fetch", "origin")
+	mustGit(t, clone, "branch", "topic", "origin/main")
+	ws := &workspace.Workspace{
+		Name:   "topic",
+		Branch: "topic",
+		Root:   t.TempDir(),
+		Repos: []workspace.Repo{
+			{Name: "repo", Source: clone, Path: filepath.Join(t.TempDir(), "gone")},
+		},
+	}
+
+	if err := removeWorkspace(ws, removalOpts{deleteBranch: true}); err != nil {
+		t.Fatalf("removeWorkspace: %v", err)
+	}
+	if git.BranchExists(clone, "topic") {
+		t.Error("branch merged into origin/main is still there")
+	}
+}
+
+func TestRemoveWorkspaceKeepsABranchTheRemoteDoesNotHave(t *testing.T) {
+	clone, _ := newSyncRepo(t)
+	mustGit(t, clone, "checkout", "-q", "-b", "topic")
+	mustGit(t, clone, "commit", "--allow-empty", "-m", "local only")
+	mustGit(t, clone, "checkout", "-q", "main")
+	ws := &workspace.Workspace{
+		Name:   "topic",
+		Branch: "topic",
+		Root:   t.TempDir(),
+		Repos: []workspace.Repo{
+			{Name: "repo", Source: clone, Path: filepath.Join(t.TempDir(), "gone")},
+		},
+	}
+
+	if err := removeWorkspace(ws, removalOpts{deleteBranch: true}); err == nil {
+		t.Fatal("removeWorkspace deleted an unmerged branch without --force")
+	}
+	if !git.BranchExists(clone, "topic") {
+		t.Error("unmerged branch was deleted")
+	}
+}
+
+// A removal that failed after detaching the worktree is run again.
+func TestAWorktreeAlreadyGoneDoesNotBlockRemoval(t *testing.T) {
+	ws := &workspace.Workspace{
+		Name: "topic",
+		Repos: []workspace.Repo{
+			{Name: "repo", Source: t.TempDir(), Path: filepath.Join(t.TempDir(), "gone")},
+		},
+	}
+
+	if blockers := removalBlockers(ws); len(blockers) > 0 {
+		t.Errorf("removalBlockers = %v, want none", blockers)
+	}
+}

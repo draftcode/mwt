@@ -36,18 +36,7 @@ func removeCmd() *cobra.Command {
 				return err
 			}
 
-			var blockers []string
-			for _, r := range ws.Repos {
-				unpushed, reason, err := git.HasUnpushedWork(r.Path)
-				if err != nil {
-					blockers = append(blockers, fmt.Sprintf("%s: cannot inspect (%v)", r.Name, err))
-					continue
-				}
-				if unpushed {
-					blockers = append(blockers, fmt.Sprintf("%s: %s", r.Name, reason))
-				}
-			}
-			if len(blockers) > 0 {
+			if blockers := removalBlockers(ws); len(blockers) > 0 {
 				fmt.Fprintf(cmd.ErrOrStderr(), "workspace %s has work that is not on a remote:\n", ws.Name)
 				for _, b := range blockers {
 					fmt.Fprintf(cmd.ErrOrStderr(), "  %s\n", b)
@@ -72,6 +61,26 @@ func removeCmd() *cobra.Command {
 	cmd.Flags().BoolVar(&opts.deleteBranch, "delete-branch", false, "also delete the workspace branch in each repo")
 	cmd.Flags().BoolVarP(&opts.yes, "yes", "y", false, "skip the confirmation prompt")
 	return cmd
+}
+
+// removalBlockers lists the repos whose worktree holds work that removal would lose.
+// A worktree already gone, as a removal that failed partway leaves it, holds none.
+func removalBlockers(ws *workspace.Workspace) []string {
+	var blockers []string
+	for _, r := range ws.Repos {
+		if _, err := os.Stat(r.Path); errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		unpushed, reason, err := git.HasUnpushedWork(r.Path)
+		if err != nil {
+			blockers = append(blockers, fmt.Sprintf("%s: cannot inspect (%v)", r.Name, err))
+			continue
+		}
+		if unpushed {
+			blockers = append(blockers, fmt.Sprintf("%s: %s", r.Name, reason))
+		}
+	}
+	return blockers
 }
 
 // removalOpts controls how far removeWorkspace goes.
@@ -106,8 +115,10 @@ func detachRepo(ws *workspace.Workspace, r workspace.Repo, opts removalOpts) err
 	// A branch that is already gone is not an error: the caller acts only when every
 	// repo succeeded.
 	if opts.deleteBranch && git.BranchExists(r.Source, branch) {
+		// git branch -d checks against the branch's upstream or the source repo's
+		// HEAD, either of which may lag the remote the branch was merged into.
 		flag := "-d"
-		if opts.force || opts.forceDeleteBranch {
+		if opts.force || opts.forceDeleteBranch || mergedIntoRemote(r.Source, branch) {
 			flag = "-D"
 		}
 		if err := git.RunPassthrough(r.Source, "branch", flag, branch); err != nil {
@@ -115,6 +126,12 @@ func detachRepo(ws *workspace.Workspace, r workspace.Repo, opts removalOpts) err
 		}
 	}
 	return nil
+}
+
+// mergedIntoRemote reports whether branch is already part of the remote's default branch.
+func mergedIntoRemote(dir, branch string) bool {
+	base, err := git.DefaultBase(dir, "")
+	return err == nil && strings.Contains(base, "/") && git.IsAncestor(dir, branch, base)
 }
 
 // removeRepo detaches one worktree and stops recording it, leaving the rest of the

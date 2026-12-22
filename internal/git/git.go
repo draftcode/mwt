@@ -228,6 +228,12 @@ func Describe(dir string) (Status, error) {
 	return s, nil
 }
 
+// IsAncestor reports whether commit is reachable from ref, i.e. merged into it.
+func IsAncestor(dir, commit, ref string) bool {
+	_, err := Run(dir, "merge-base", "--is-ancestor", commit, ref)
+	return err == nil
+}
+
 // HasCommit reports whether ref names a commit object present in dir.
 func HasCommit(dir, ref string) bool {
 	if ref == "" {
