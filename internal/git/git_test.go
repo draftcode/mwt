@@ -610,3 +610,21 @@ func TestDeleteBranchDropsAnUnmergedBranch(t *testing.T) {
 		t.Error("branch still exists")
 	}
 }
+
+func TestWorkTreePath(t *testing.T) {
+	clone := newRepo(t)
+	linked := filepath.Join(filepath.Dir(clone), "linked tree")
+	mustRun(t, clone, "worktree", "add", "-b", "topic", linked)
+
+	if got, ok := WorkTreePath(linked, "--git-common-dir"); !ok || got != filepath.Join(clone, ".git") {
+		t.Errorf("common dir = %q, %v", got, ok)
+	}
+	if got, ok := WorkTreePath(linked, "--show-toplevel"); !ok || got != linked {
+		t.Errorf("toplevel = %q, %v", got, ok)
+	}
+	for _, dir := range []string{filepath.Join(filepath.Dir(clone), "origin"), filepath.Join(clone, ".git")} {
+		if _, ok := WorkTreePath(dir, "--git-common-dir"); ok {
+			t.Errorf("%s reported as a work tree", dir)
+		}
+	}
+}
