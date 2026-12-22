@@ -118,13 +118,14 @@ func CountCommits(dir, spec string) int {
 	return n
 }
 
-// MainWorktree returns the path of the repo a worktree belongs to.
-func MainWorktree(dir string) (string, error) {
-	common, err := Run(dir, "rev-parse", "--path-format=absolute", "--git-common-dir")
+// WorkTreePath returns the absolute path rev-parse prints for flag, and false when dir is not inside a git working tree.
+func WorkTreePath(dir, flag string) (string, bool) {
+	out, err := Run(dir, "rev-parse", "--is-inside-work-tree", "--path-format=absolute", flag)
 	if err != nil {
-		return "", err
+		return "", false
 	}
-	return filepath.Dir(common), nil
+	inside, path, _ := strings.Cut(out, "\n")
+	return path, inside == "true"
 }
 
 // Dir returns the git directory backing a worktree, which for a linked worktree

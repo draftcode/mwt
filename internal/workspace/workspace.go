@@ -79,14 +79,11 @@ func (w *Workspace) adoptUnrecorded() {
 			continue
 		}
 		path := filepath.Join(w.Root, e.Name())
-		if !git.IsRepo(path) {
+		common, ok := git.WorkTreePath(path, "--git-common-dir")
+		if !ok {
 			continue
 		}
-		source, err := git.MainWorktree(path)
-		if err != nil {
-			continue
-		}
-		w.Repos = append(w.Repos, Repo{Name: e.Name(), Source: source, Path: path})
+		w.Repos = append(w.Repos, Repo{Name: e.Name(), Source: filepath.Dir(common), Path: path})
 	}
 }
 
@@ -252,12 +249,9 @@ func ResolveSource(cfg *config.Config, nameOrPath string) (name, path string, er
 		if err != nil {
 			return "", "", err
 		}
-		if !git.IsRepo(p) {
+		top, ok := git.WorkTreePath(p, "--show-toplevel")
+		if !ok {
 			return "", "", fmt.Errorf("%s is not a git repo", p)
-		}
-		top, err := git.Run(p, "rev-parse", "--show-toplevel")
-		if err != nil {
-			return "", "", err
 		}
 		return filepath.Base(top), top, nil
 	}
