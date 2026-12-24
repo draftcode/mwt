@@ -30,7 +30,7 @@ func repo(t *testing.T) string {
 
 func write(t *testing.T, dir, state string) {
 	t.Helper()
-	gitDir, err := git.Dir(dir)
+	gitDir, err := git.CommonDir(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,8 +39,11 @@ func write(t *testing.T, dir, state string) {
 	}
 }
 
-func TestBranchesReadsEveryStack(t *testing.T) {
+func TestBranchesReadsOnlyTheCheckedOutStack(t *testing.T) {
 	dir := repo(t)
+	if _, err := git.Run(dir, "checkout", "-b", "feat/top"); err != nil {
+		t.Fatal(err)
+	}
 	write(t, dir, `{
 	  "schemaVersion": 1,
 	  "stacks": [
@@ -59,7 +62,6 @@ func TestBranchesReadsEveryStack(t *testing.T) {
 	want := []Branch{
 		{Name: "feat/base", PRURL: "https://github.com/acme/widget/pull/1"},
 		{Name: "feat/top"},
-		{Name: "fix/other", PRURL: "https://github.com/acme/widget/pull/9"},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("got %+v, want %+v", got, want)

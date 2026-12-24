@@ -245,7 +245,7 @@ func TestLoadIgnoresNonRepoDirectory(t *testing.T) {
 // and the pull request URL opened from it, in stack order.
 func writeStack(t *testing.T, worktree string, prs map[string]string, order []string) {
 	t.Helper()
-	gitDir, err := git.Dir(worktree)
+	gitDir, err := git.CommonDir(worktree)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -315,6 +315,31 @@ func TestFindByPRLocatesABranchThatIsNotCheckedOut(t *testing.T) {
 	}
 	if m.CheckedOut != "feat/base" {
 		t.Errorf("checked out = %q, want feat/base", m.CheckedOut)
+	}
+}
+
+// Every worktree of a repo reads the same state, so only the one sitting on the
+// pull request's stack may match.
+func TestFindByPRSkipsAWorktreeOnAnotherStack(t *testing.T) {
+	root := t.TempDir()
+	cfg := testConfig(root, nil)
+	path := stacked(t, cfg, "feat/base", "widget", "feat/base", "feat/top",
+		"https://github.com/acme/widget/pull/1", "https://github.com/acme/widget/pull/2")
+	other := newWorkspace(t, cfg, "fix/other")
+	if err := git.AddWorktree(path, filepath.Join(other.Root, "widget"), "fix/other", "main"); err != nil {
+		t.Fatal(err)
+	}
+
+	ref, err := gh.ParseRef("https://github.com/acme/widget/pull/2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	matches, err := FindByPR(cfg, ref)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(matches) != 1 || matches[0].Path != path {
+		t.Errorf("got %+v, want only the worktree at %s", matches, path)
 	}
 }
 

@@ -39,7 +39,7 @@ func stackRepo(t *testing.T, checkout string, stack ...string) string {
 
 func writeStackState(t *testing.T, dir string, branches []string) {
 	t.Helper()
-	gitDir, err := git.Dir(dir)
+	gitDir, err := git.CommonDir(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,14 +119,14 @@ func TestRepoRowsWithASingleBranchStackIsOneRow(t *testing.T) {
 	}
 }
 
-// The checkout is the one row the table must not lose, even when the worktree has
-// wandered off its own stack.
-func TestRepoRowsKeepsACheckoutOutsideTheStack(t *testing.T) {
+// Every worktree of a repo reads the same state, so a stack the checkout is not on
+// belongs to some other worktree.
+func TestRepoRowsLeavesOutAStackTheCheckoutIsNotOn(t *testing.T) {
 	dir := stackRepo(t, "fix/elsewhere", "feat/base", "feat/top")
 
 	got := branches(rowsFor(t, dir))
 
-	want := []string{"fix/elsewhere", "feat/base", "feat/top"}
+	want := []string{"fix/elsewhere"}
 	if strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Errorf("branches = %v, want %v", got, want)
 	}
@@ -186,7 +186,7 @@ func TestRepoRowsCollapsesWhenOnlyTheCheckoutIsLeft(t *testing.T) {
 // Run as a git alias inside a worktree, mwt inherits that worktree's GIT_DIR.
 func TestRepoRowsIgnoresAnInheritedGitDir(t *testing.T) {
 	other := stackRepo(t, "fix/other")
-	otherGitDir, err := git.Dir(other)
+	otherGitDir, err := git.CommonDir(other)
 	if err != nil {
 		t.Fatal(err)
 	}

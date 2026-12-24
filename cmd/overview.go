@@ -6,7 +6,6 @@ package cmd
 import (
 	"encoding/json"
 	"fmt"
-	"slices"
 	"sync"
 	"text/tabwriter"
 
@@ -109,11 +108,6 @@ func repoRows(ws *workspace.Workspace, r workspace.Repo) []overviewRow {
 	}
 
 	var rows []overviewRow
-	// A worktree can sit on a branch outside its stack, or on none at all; that
-	// checkout is the one thing the table must not lose.
-	if !slices.Contains(live, current.Branch) {
-		rows = append(rows, current)
-	}
 	for _, name := range live {
 		if name == current.Branch {
 			rows = append(rows, current)
