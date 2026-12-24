@@ -137,8 +137,8 @@ mwt path --pr https://github.com/acme/widget/pull/446
 mwpr() { local p; p=$(mwt path --pr "$1") || return; cd "$p" }
 ```
 
-The match is made against the `gh stack` state each worktree keeps, so any branch of
-a stack resolves, not just the one currently checked out; when the pull request is
+The match is made against the `gh stack` state of the repo, so any branch of the stack
+a worktree is on resolves, not just the one currently checked out; when the pull request is
 not recorded in any stack, `gh` is asked for its branch and the checkouts are
 searched instead. A branch that is not the checkout is still printed, with a note on
 stderr saying which `gh stack checkout` to run. It exits nonzero when no worktree

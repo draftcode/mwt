@@ -128,10 +128,9 @@ func WorkTreePath(dir, flag string) (string, bool) {
 	return path, inside == "true"
 }
 
-// Dir returns the git directory backing a worktree, which for a linked worktree
-// is its own directory under the repo's worktrees/, not the shared common dir.
-func Dir(dir string) (string, error) {
-	return Run(dir, "rev-parse", "--path-format=absolute", "--git-dir")
+// CommonDir returns the git directory a repo's worktrees share.
+func CommonDir(dir string) (string, error) {
+	return Run(dir, "rev-parse", "--path-format=absolute", "--git-common-dir")
 }
 
 // BranchExists reports whether a local branch of that name exists.
